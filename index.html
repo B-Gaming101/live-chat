@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>B-Gaming101 Live Chat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a streamer's second-screen monitor - glanceable, dark, nothing extra
+   IDEA: a broadcast control-room chat monitor, two feeds side by side
+   PICTURE: the two live chats themselves fill the screen
+   COLOUR and TYPE: near-black ground, brand blue #67DEEB (Twitch side) and orange #F1A93D (YouTube side); Rajdhani labels, Inter text
+   LAYOUT: thin top bar, two equal panes; panes stack on portrait screens */
+:root{--bg:#0b0f14;--panel:#121820;--line:#1f2833;--ink:#e9eef3;--dim:#8a97a6;--blue:#67DEEB;--orange:#F1A93D;--fs:20px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Inter,system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 14px;border-bottom:1px solid var(--line);background:#0e131a}
+h1{margin:0;font:700 22px/1 Rajdhani,sans-serif;letter-spacing:.5px}
+h1 b{color:var(--blue)}h1 i{font-style:normal;color:var(--orange)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
+input{font:16px Inter,sans-serif;background:#0b0f14;color:var(--ink);border:1px solid #2b3846;border-radius:8px;padding:9px 11px;min-height:44px}
+input:focus,button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+#yt{width:min(340px,70vw)}#tw{width:150px}
+button{font:600 15px Inter,sans-serif;min-height:44px;min-width:44px;padding:0 14px;border-radius:8px;border:1px solid #2b3846;background:#18212b;color:var(--ink);cursor:pointer}
+button.go{background:var(--orange);color:#1b1206;border-color:var(--orange)}
+main{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);min-height:0}
+section{display:flex;flex-direction:column;background:var(--panel);min-height:0}
+.bar{display:flex;align-items:center;gap:10px;padding:8px 14px;font:700 17px Rajdhani,sans-serif;letter-spacing:.4px;border-bottom:3px solid}
+.tw .bar{border-color:var(--blue);color:var(--blue)}.yt .bar{border-color:var(--orange);color:var(--orange)}
+.dot{width:10px;height:10px;border-radius:50%;background:#555;flex:none}
+.dot.on{background:#3ddc84;box-shadow:0 0 8px #3ddc84}.dot.wait{background:var(--orange)}
+.st{margin-left:auto;font:400 13px Inter,sans-serif;color:var(--dim)}
+#feed{flex:1;overflow-y:auto;padding:8px 12px 16px;font-size:var(--fs);scroll-behavior:auto}
+.m{padding:5px 2px;border-bottom:1px solid #18202a;overflow-wrap:anywhere;animation:in .25s ease-out}
+.m .n{font-weight:600}.m .t{color:var(--ink)}
+.m img{height:1.4em;vertical-align:middle;margin:0 1px}
+.bdg{display:inline-block;font:700 .6em/1 Inter,sans-serif;padding:3px 5px;border-radius:4px;margin-right:6px;vertical-align:middle;color:#0b0f14;background:var(--blue)}
+.bdg.mod{background:#3ddc84}.bdg.vip{background:#e05aff}.bdg.sub{background:var(--orange)}
+.m.note{color:var(--orange);font-style:italic}
+.m.del{opacity:.35;text-decoration:line-through}
+#resume{display:none;margin:0 auto 10px;background:var(--blue);color:#06232a;border:0}
+.yt iframe{flex:1;border:0;width:100%;background:#0f0f0f}
+.empty{margin:auto;padding:24px;text-align:center;color:var(--dim);max-width:360px}
+.empty strong{display:block;color:var(--ink);font:700 22px Rajdhani,sans-serif;margin-bottom:6px}
+@keyframes in{from{opacity:0;transform:translateY(4px)}}
+@media (prefers-reduced-motion:reduce){.m{animation:none}}
+@media (orientation:portrait),(max-width:760px){main{grid-template-columns:1fr;grid-template-rows:1fr 1fr}.ctl{margin-left:0;width:100%}#yt{flex:1;width:auto}}
+</style>
+</head>
+<body>
+<header>
+  <h1><b>B-Gaming</b><i>101</i> Live Chat</h1>
+  <form class="ctl" id="f">
+    <input id="tw" aria-label="Twitch channel" value="b_gaming101" spellcheck="false" autocapitalize="off">
+    <input id="yt" aria-label="YouTube live link or video ID" placeholder="Paste YouTube live link" spellcheck="false" autocapitalize="off">
+    <button class="go" type="submit">Connect</button>
+    <button type="button" id="sm" aria-label="Smaller text">A−</button>
+    <button type="button" id="lg" aria-label="Larger text">A+</button>
+  </form>
+</header>
+<main>
+  <section class="tw">
+    <div class="bar"><span class="dot" id="twd"></span>TWITCH<span class="st" id="tws">Connecting…</span></div>
+    <div id="feed" aria-live="polite"></div>
+    <button id="resume" type="button">New messages ↓</button>
+  </section>
+  <section class="yt" id="ytbox">
+    <div class="bar"><span class="dot" id="ytd"></span>YOUTUBE<span class="st" id="yts">Waiting for link</span></div>
+    <div class="empty" id="yte"><strong>Paste your YouTube live link</strong>When you go live on YouTube, copy the stream's link from YouTube Studio or the watch page and paste it in the box at the top, then press Connect.</div>
+  </section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const feed=$('feed'),resume=$('resume');
+let fs=parseInt(store.get('fs')||'20',10);
+const setFs=()=>{document.documentElement.style.setProperty('--fs',fs+'px');store.set('fs',fs)};
+setFs();
+$('sm').onclick=()=>{fs=Math.max(14,fs-2);setFs()};
+$('lg').onclick=()=>{fs=Math.min(40,fs+2);setFs()};
+
+/* ---------- auto-scroll ---------- */
+let stick=true;
+feed.addEventListener('scroll',()=>{stick=feed.scrollHeight-feed.scrollTop-feed.clientHeight<60;if(stick)resume.style.display='none'});
+resume.onclick=()=>{stick=true;feed.scrollTop=feed.scrollHeight;resume.style.display='none'};
+const add=el=>{feed.appendChild(el);while(feed.children.length>300)feed.firstChild.remove();if(stick)feed.scrollTop=feed.scrollHeight;else resume.style.display='block'};
+
+/* ---------- Twitch (anonymous read-only IRC over WebSocket) ---------- */
+let ws=null,chan='',retry=0,retryT=null;
+const twStatus=(cls,txt)=>{$('twd').className='dot '+cls;$('tws').textContent=txt};
+const tags=raw=>{const o={};raw.split(';').forEach(p=>{const i=p.indexOf('=');o[p.slice(0,i)]=p.slice(i+1).replace(/\\s/g,' ').replace(/\\:/g,';').replace(/\\\\/g,'\\')});return o};
+const withEmotes=(text,em)=>{
+  const cps=Array.from(text);
+  if(!em)return esc(text);
+  const ranges=[];
+  em.split('/').forEach(e=>{const [id,pos]=e.split(':');if(!pos)return;pos.split(',').forEach(r=>{const [a,b]=r.split('-').map(Number);ranges.push([a,b,id])})});
+  ranges.sort((x,y)=>x[0]-y[0]);
+  let out='',i=0;
+  for(const [a,b,id] of ranges){out+=esc(cps.slice(i,a).join(''));const name=esc(cps.slice(a,b+1).join(''));out+=`<img alt="${name}" title="${name}" src="https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(id)}/default/dark/2.0">`;i=b+1}
+  return out+esc(cps.slice(i).join(''));
+};
+const badgeHtml=b=>{if(!b)return'';const s=[];if(/broadcaster/.test(b))s.push('<span class="bdg">HOST</span>');if(/moderator/.test(b))s.push('<span class="bdg mod">MOD</span>');if(/vip/.test(b))s.push('<span class="bdg vip">VIP</span>');if(/subscriber|founder/.test(b))s.push('<span class="bdg sub">SUB</span>');return s.join('')};
+const safeColor=c=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'#67DEEB';
+const handle=line=>{
+  if(line.startsWith('PING')){ws.send('PONG :tmi.twitch.tv');return}
+  let t={},rest=line;
+  if(rest[0]==='@'){const sp=rest.indexOf(' ');t=tags(rest.slice(1,sp));rest=rest.slice(sp+1)}
+  const m=rest.match(/^:(\S+) (\S+)(?: (\S+))?(?: :(.*))?$/);
+  if(!m)return;
+  const cmd=m[2],text=m[4]||'';
+  if(cmd==='001'){twStatus('on','Live chat connected');retry=0}
+  else if(cmd==='PRIVMSG'){
+    let msg=text,action=false;
+    if(msg.startsWith('\u0001ACTION ')){msg=msg.slice(8,-1);action=true}
+    const d=document.createElement('div');d.className='m';
+    if(t.id)d.dataset.id=t.id;
+    d.dataset.u=(t['user-id']||'');
+    const name=t['display-name']||m[1].split('!')[0];
+    d.innerHTML=`${badgeHtml(t.badges)}<span class="n" style="color:${safeColor(t.color)}">${esc(name)}</span>${action?' ':': '}<span class="t"${action?` style="color:${safeColor(t.color)}"`:''}>${withEmotes(msg,t.emotes)}</span>`;
+    add(d);
+  }
+  else if(cmd==='USERNOTICE'){
+    const sys=t['system-msg'];if(!sys)return;
+    const d=document.createElement('div');d.className='m note';d.textContent='★ '+sys+(text?' — '+text:'');add(d);
+  }
+  else if(cmd==='CLEARMSG'&&t['target-msg-id']){const el=feed.querySelector(`[data-id="${CSS.escape(t['target-msg-id'])}"]`);if(el)el.classList.add('del')}
+  else if(cmd==='CLEARCHAT'){
+    if(t['target-user-id'])feed.querySelectorAll(`[data-u="${CSS.escape(t['target-user-id'])}"]`).forEach(el=>el.classList.add('del'));
+    else{feed.innerHTML='';const d=document.createElement('div');d.className='m note';d.textContent='Chat was cleared by a moderator';add(d)}
+  }
+  else if(cmd==='NOTICE'&&/msg_channel_suspended|invalid/i.test(t['msg-id']||'')){twStatus('','Channel not found')}
+};
+const connectTw=name=>{
+  clearTimeout(retryT);
+  chan=name.trim().toLowerCase().replace(/^#/,'').replace(/^https?:\/\/(www\.)?twitch\.tv\//,'').split(/[/?#]/)[0];
+  if(ws){ws.onclose=null;ws.close()}
+  if(!chan){twStatus('','No channel set');return}
+  twStatus('wait','Connecting to '+chan+'…');
+  ws=new WebSocket('wss://irc-ws.chat.twitch.tv:443');
+  ws.onopen=()=>{ws.send('CAP REQ :twitch.tv/tags twitch.tv/commands');ws.send('PASS SCHMOOPIIE');ws.send('NICK justinfan'+Math.floor(10000+Math.random()*80000));ws.send('JOIN #'+chan)};
+  ws.onmessage=e=>String(e.data).split('\r\n').forEach(l=>{if(l)handle(l)});
+  ws.onclose=()=>{twStatus('wait','Reconnecting…');retry=Math.min(retry+1,6);retryT=setTimeout(()=>connectTw(chan),1000*2**retry)};
+  ws.onerror=()=>{try{ws.close()}catch(e){}};
+};
+
+/* ---------- YouTube (official embedded live chat) ---------- */
+const ytId=s=>{s=(s||'').trim();if(/^[\w-]{11}$/.test(s))return s;const m=s.match(/(?:v=|youtu\.be\/|\/live\/|\/embed\/|\/video\/)([\w-]{11})/);return m?m[1]:''};
+const connectYt=raw=>{
+  const id=ytId(raw),box=$('ytbox');
+  box.querySelectorAll('iframe').forEach(f=>f.remove());
+  if(!id){$('yte').style.display='';$('ytd').className='dot';$('yts').textContent=raw?'Link not recognised':'Waiting for link';return}
+  $('yte').style.display='none';
+  const f=document.createElement('iframe');
+  f.title='YouTube live chat';f.allow='clipboard-write';
+  f.src=`https://www.youtube.com/live_chat?v=${id}&embed_domain=${encodeURIComponent(location.hostname)}&dark_theme=1`;
+  box.appendChild(f);
+  $('ytd').className='dot on';$('yts').textContent='Showing chat for '+id;
+  store.set('yt',raw);
+};
+
+$('f').addEventListener('submit',e=>{e.preventDefault();store.set('tw',$('tw').value);if($('tw').value.trim().toLowerCase().replace(/^#/,'')!==chan)connectTw($('tw').value);connectYt($('yt').value)});
+$('tw').value=store.get('tw')||'b_gaming101';
+$('yt').value=store.get('yt')||'';
+connectTw($('tw').value);
+if($('yt').value)connectYt($('yt').value);
+}
+</script>
+</body>
+</html>
